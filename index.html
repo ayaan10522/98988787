@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SyllabusTrack - Text Match Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        .sidebar { background: #000; color: #fff; width: 260px; height: 100vh; position: fixed; }
+        .nav-link { padding: 14px 24px; display: flex; align-items: center; cursor: pointer; color: #a1a1aa; border-right: 4px solid transparent; transition: 0.3s; }
+        .nav-link.active { background: #1a1a1a; color: #fff; border-right-color: #fff; }
+        .card { background: white; border: 1px solid #e5e7eb; border-radius: 12px; transition: 0.2s; }
+        .card:hover { border-color: #000; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        .status-pill { font-size: 10px; font-weight: 800; padding: 4px 10px; border-radius: 6px; text-transform: uppercase; }
+        .hidden { display: none !important; }
+        .sim-display { transition: all 0.3s ease; }
+    </style>
+</head>
+<body>
+
+    <div id="login-page" class="flex min-h-screen">
+        <div class="w-full lg:w-1/2 flex flex-col justify-center px-20 bg-white">
+            <div class="mb-10 flex items-center font-bold text-2xl"><i class="fas fa-tasks mr-3"></i> SyllabusTrack</div>
+            <h1 class="text-4xl font-bold mb-8">Login</h1>
+            <div class="space-y-6 max-w-sm">
+                <input id="u" type="text" placeholder="Username" class="w-full border-b-2 p-3 outline-none focus:border-black">
+                <input id="p" type="password" placeholder="Password" class="w-full border-b-2 p-3 outline-none focus:border-black">
+                <button onclick="login()" class="w-full bg-black text-white py-4 rounded-lg font-bold hover:bg-zinc-800 transition">Sign In</button>
+            </div>
+        </div>
+        <div class="hidden lg:block w-1/2 bg-zinc-100 bg-[url('https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&q=80')] bg-cover"></div>
+    </div>
+
+    <div id="app" class="hidden">
+        <aside class="sidebar">
+            <div class="p-8 text-xl font-bold border-b border-zinc-800">SyllabusTrack</div>
+            <nav class="mt-6">
+                <div id="admin-nav" class="hidden">
+                    <div onclick="switchTab('users')" id="t-users" class="nav-link"><i class="fas fa-users w-6"></i> Users</div>
+                    <div onclick="switchTab('classes')" id="t-classes" class="nav-link"><i class="fas fa-chalkboard w-6"></i> Manage Classes</div>
+                    <div onclick="switchTab('global')" id="t-global" class="nav-link"><i class="fas fa-globe w-6"></i> Global Progress</div>
+                </div>
+                <div id="user-nav" class="hidden">
+                    <div onclick="switchTab('mine')" id="t-mine" class="nav-link"><i class="fas fa-chart-pie w-6"></i> My Syllabus</div>
+                </div>
+            </nav>
+            <div class="absolute bottom-8 left-8">
+                <div id="user-display" class="font-bold text-lg capitalize">...</div>
+                <div onclick="location.reload()" class="text-gray-500 text-sm cursor-pointer hover:text-white mt-4"><i class="fas fa-power-off mr-2"></i> Logout</div>
+            </div>
+        </aside>
+
+        <main class="ml-[260px] p-12">
+            <section id="p-users" class="hidden">
+                <div class="flex justify-between items-center mb-10">
+                    <h1 class="text-3xl font-bold">System Users</h1>
+                    <button onclick="openUserModal()" class="bg-black text-white px-6 py-2 rounded-lg">Add New User</button>
+                </div>
+                <div class="bg-white border rounded-xl overflow-hidden shadow-sm">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 border-b text-[11px] uppercase text-gray-400 font-bold">
+                            <tr><th class="p-5">User</th><th class="p-5">Assigned Classes</th><th class="p-5 text-right">Action</th></tr>
+                        </thead>
+                        <tbody id="user-table"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="p-classes" class="hidden">
+                <div class="flex justify-between items-center mb-10">
+                    <h1 class="text-3xl font-bold">Classes Catalog</h1>
+                    <div class="flex space-x-2">
+                        <input id="new-class-name" placeholder="Class Name" class="border p-2 rounded-lg outline-none focus:border-black">
+                        <button onclick="addClass()" class="bg-black text-white px-6 py-2 rounded-lg">Add</button>
+                    </div>
+                </div>
+                <div id="class-list" class="grid grid-cols-4 gap-4"></div>
+            </section>
+
+            <section id="p-charts" class="hidden">
+                <div class="flex justify-between items-center mb-10">
+                    <h1 id="chart-header" class="text-3xl font-bold">Charts</h1>
+                    <button id="create-chart-btn" onclick="openEditor()" class="bg-black text-white px-6 py-2 rounded-lg">Create New Chart</button>
+                </div>
+                <div id="chart-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </section>
+
+            <section id="p-editor" class="hidden">
+                <div class="flex justify-between items-center mb-8">
+                    <button onclick="goBack()" class="text-gray-400 hover:text-black font-bold"><i class="fas fa-arrow-left mr-2"></i> Cancel</button>
+                    <div class="space-x-4">
+                        <button id="del-chart-btn" class="hidden text-red-500 font-bold" onclick="deleteCurrentChart()">Delete Chart</button>
+                        <button onclick="saveChart()" class="bg-black text-white px-10 py-3 rounded-xl font-bold shadow-lg">Save Changes</button>
+                    </div>
+                </div>
+                <div class="card p-8 mb-6">
+                    <div class="grid grid-cols-2 gap-6">
+                        <div>
+                            <label class="text-[10px] uppercase font-bold text-gray-400 block mb-1">Month</label>
+                            <input id="c-month" placeholder="e.g. September" class="w-full text-xl font-bold outline-none border-b-2 focus:border-black py-2">
+                        </div>
+                        <div>
+                            <label class="text-[10px] uppercase font-bold text-gray-400 block mb-1">Assigned Class</label>
+                            <select id="c-class-select" class="w-full text-xl font-bold outline-none border-b-2 focus:border-black py-2 bg-white">
+                                <option value="">Select Class...</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="card p-8">
+                    <div class="flex text-[10px] uppercase font-bold text-gray-400 mb-4 px-2">
+                        <div class="flex-grow">Topic Title</div>
+                        <div class="w-1/4 px-4">Planned Content</div>
+                        <div class="w-1/4 px-4">Actual Content</div>
+                        <div class="w-20 text-center">Match %</div>
+                        <div class="w-8"></div>
+                    </div>
+                    <div id="topic-container" class="space-y-4"></div>
+                    <button onclick="addRow()" class="mt-6 border-2 border-dashed border-gray-300 w-full py-3 rounded-lg text-gray-400 hover:border-black hover:text-black transition">+ Add Topic</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="user-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+        <div class="bg-white p-8 rounded-2xl w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h2 class="text-2xl font-bold mb-6">User Configuration</h2>
+            <div class="space-y-4">
+                <input id="nu" placeholder="Username" class="w-full border p-3 rounded-lg">
+                <input id="np" type="password" placeholder="Password" class="w-full border p-3 rounded-lg">
+                <select id="nr" class="w-full border p-3 rounded-lg bg-white">
+                    <option value="USER">Standard User</option>
+                    <option value="ADMIN">Administrator</option>
+                </select>
+                <div class="border p-4 rounded-lg bg-gray-50">
+                    <p class="font-bold text-xs uppercase text-gray-400 mb-3">Assign Access to Classes:</p>
+                    <div id="modal-class-checks" class="grid grid-cols-1 gap-2"></div>
+                </div>
+            </div>
+            <div class="flex space-x-3 mt-8">
+                <button onclick="document.getElementById('user-modal').classList.add('hidden')" class="flex-1 text-gray-400 font-bold">Cancel</button>
+                <button onclick="saveUser()" class="flex-1 bg-black text-white py-3 rounded-lg font-bold">Save User</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, get, onValue, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // Updated Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyBsoVp1piNGfpiznGKsu6dYX6iWyrgjJ7Y",
+            authDomain: "wsdefr-45c8b.firebaseapp.com",
+            databaseURL: "https://wsdefr-45c8b-default-rtdb.firebaseio.com",
+            projectId: "wsdefr-45c8b",
+            storageBucket: "wsdefr-45c8b.firebasestorage.app",
+            messagingSenderId: "345585719496",
+            appId: "1:345585719496:web:091e04c97c41558e8eedfd",
+            measurementId: "G-967D0LFEC3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        let users = [], charts = [], classes = [], session = null, activeEditId = null;
+
+        window.calculateSimilarity = function(str1, str2) {
+            if (!str1 || !str2) return "0%";
+            const s1 = str1.toLowerCase().trim();
+            const s2 = str2.toLowerCase().trim();
+            if (s1 === s2) return "100%";
+            
+            const words1 = s1.split(/\s+/).filter(w => w.length > 1);
+            if (words1.length === 0) return "0%";
+            
+            const words2 = s2.split(/\s+/);
+            const matches = words1.filter(word => words2.includes(word));
+            const percent = Math.min(100, Math.round((matches.length / words1.length) * 100));
+            return percent + "%";
+        };
+
+        window.updateRowSim = function(input) {
+            const row = input.closest('.t-row');
+            const p = row.querySelector('.planned-input').value;
+            const a = row.querySelector('.actual-input').value;
+            const display = row.querySelector('.sim-display');
+            const simStr = calculateSimilarity(p, a);
+            const val = parseInt(simStr);
+            
+            display.innerText = simStr;
+            display.className = "sim-display font-bold text-xs w-20 text-center py-1 rounded " + 
+                (val >= 90 ? "bg-green-100 text-green-700" : val >= 50 ? "bg-orange-100 text-orange-700" : "bg-red-50 text-red-600");
+        };
+
+        function initData() {
+            onValue(ref(db, 'users'), s => { 
+                users = s.val() ? Object.values(s.val()) : []; 
+                // Set default admin credentials: admin / admin123
+                if (users.length === 0) set(ref(db, 'users/admin'), {u:'admin', p:'admin123', r:'ADMIN', assigned:[]});
+                if (session) renderUsers();
+            });
+            onValue(ref(db, 'charts'), s => { 
+                charts = s.val() ? Object.values(s.val()) : []; 
+                if (session) refreshCurrentCharts();
+            });
+            onValue(ref(db, 'classes'), s => { 
+                classes = s.val() ? Object.values(s.val()) : []; 
+                if (session) renderClasses();
+            });
+        }
+        initData();
+
+        window.login = async function() {
+            const u = document.getElementById('u').value;
+            const p = document.getElementById('p').value;
+            const snap = await get(ref(db, `users/${u}`));
+            
+            if(snap.exists() && snap.val().p === p) {
+                session = snap.val();
+                document.getElementById('login-page').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+                document.getElementById('user-display').innerText = session.u;
+                
+                if(session.r === 'ADMIN') {
+                    document.getElementById('admin-nav').classList.remove('hidden');
+                    document.getElementById('user-nav').classList.add('hidden');
+                    switchTab('users');
+                } else {
+                    document.getElementById('user-nav').classList.remove('hidden');
+                    document.getElementById('admin-nav').classList.add('hidden');
+                    switchTab('mine');
+                }
+                
+                renderUsers();
+                renderClasses();
+                refreshCurrentCharts();
+            } else {
+                alert("Access Denied");
+            }
+        };
+
+        window.switchTab = function(tab) {
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            
+            const target = (tab === 'mine' || tab === 'global') ? 'charts' : tab;
+            const section = document.getElementById('p-' + target);
+            if(section) section.classList.remove('hidden');
+            
+            const navLink = document.getElementById('t-' + tab);
+            if(navLink) navLink.classList.add('active');
+
+            if(tab === 'global') {
+                document.getElementById('chart-header').innerText = "Global Tracker";
+                document.getElementById('create-chart-btn').classList.add('hidden');
+                renderCharts(charts);
+            } else if(tab === 'mine') {
+                document.getElementById('chart-header').innerText = "My Syllabus";
+                document.getElementById('create-chart-btn').classList.remove('hidden');
+                renderCharts(charts.filter(c => c.owner === session?.u));
+            }
+        };
+
+        function refreshCurrentCharts() {
+            const active = document.querySelector('.nav-link.active')?.id;
+            if(active === 't-global') renderCharts(charts);
+            if(active === 't-mine') renderCharts(charts.filter(c => c.owner === session?.u));
+        }
+
+        window.openUserModal = function() {
+            document.getElementById('user-modal').classList.remove('hidden');
+            document.getElementById('modal-class-checks').innerHTML = classes.map(c => `
+                <label class="flex items-center space-x-3 p-2 hover:bg-white rounded cursor-pointer border">
+                    <input type="checkbox" value="${c.name}" class="class-assign-check">
+                    <span class="text-sm font-medium">${c.name}</span>
+                </label>
+            `).join('');
+        };
+
+        window.saveUser = async function() {
+            const u = document.getElementById('nu').value, p = document.getElementById('np').value, r = document.getElementById('nr').value;
+            const assigned = Array.from(document.querySelectorAll('.class-assign-check:checked')).map(i => i.value);
+            if(!u || !p) return alert("Required fields missing");
+            await set(ref(db, `users/${u}`), {u, p, r, assigned});
+            document.getElementById('user-modal').classList.add('hidden');
+        };
+
+        window.renderUsers = function() {
+            const container = document.getElementById('user-table');
+            if(!container) return;
+            container.innerHTML = users.map(u => `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="p-5 font-bold">${u.u} <span class="ml-2 text-[9px] bg-black text-white px-2 py-0.5 rounded">${u.r}</span></td>
+                    <td class="p-5 text-gray-500 text-xs">${(u.assigned || []).join(', ') || 'None'}</td>
+                    <td class="p-5 text-right">
+                        ${u.u !== 'admin' ? `<button onclick="delUser('${u.u}')" class="text-red-300 hover:text-red-600"><i class="fas fa-trash"></i></button>` : ''}
+                    </td>
+                </tr>
+            `).join('');
+        };
+
+        window.delUser = u => confirm(`Delete ${u}?`) && remove(ref(db, `users/${u}`));
+
+        window.addClass = async function() {
+            const name = document.getElementById('new-class-name').value;
+            if(name) await set(ref(db, `classes/${name}`), {name});
+            document.getElementById('new-class-name').value = '';
+        };
+
+        window.renderClasses = function() {
+            const container = document.getElementById('class-list');
+            if(!container) return;
+            container.innerHTML = classes.map(c => `
+                <div class="bg-white p-4 border rounded-xl flex justify-between items-center shadow-sm">
+                    <span class="font-bold">${c.name}</span>
+                    <button onclick="remove(ref(db, 'classes/${c.name}'))" class="text-gray-300 hover:text-red-500"><i class="fas fa-times"></i></button>
+                </div>
+            `).join('');
+        };
+
+        window.renderCharts = function(data) {
+            const container = document.getElementById('chart-grid');
+            if(!container) return;
+            container.innerHTML = data.map(c => {
+                const totalPct = c.topics ? c.topics.reduce((acc, t) => acc + parseInt(t.status || 0), 0) : 0;
+                const avgPct = c.topics && c.topics.length > 0 ? Math.round(totalPct / c.topics.length) : 0;
+                
+                return `
+                <div class="card p-6 cursor-pointer" onclick="openEditor('${c.id}')">
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="status-pill ${avgPct >= 90 ? 'bg-green-100 text-green-700' : 'bg-zinc-100 text-zinc-700'}">${c.class}</span>
+                        <span class="text-xs font-black">${avgPct}% Completion</span>
+                    </div>
+                    <h3 class="font-bold text-xl">${c.month}</h3>
+                    <p class="text-[10px] text-gray-400 font-bold uppercase mt-1 tracking-widest">${c.owner}</p>
+                    <div class="w-full bg-gray-100 h-1.5 mt-6 rounded-full overflow-hidden">
+                        <div class="bg-black h-full transition-all duration-500" style="width:${avgPct}%"></div>
+                    </div>
+                </div>`;
+            }).join('');
+        };
+
+        window.openEditor = function(id = null) {
+            activeEditId = id;
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('p-editor').classList.remove('hidden');
+            document.getElementById('topic-container').innerHTML = '';
+            document.getElementById('del-chart-btn').classList.toggle('hidden', !id);
+            
+            const select = document.getElementById('c-class-select');
+            select.innerHTML = '<option value="">Select Class</option>';
+            const myClasses = session.r === 'ADMIN' ? classes.map(c => c.name) : (session.assigned || []);
+            myClasses.forEach(cls => select.innerHTML += `<option value="${cls}">${cls}</option>`);
+
+            if(id) {
+                const c = charts.find(x => x.id == id);
+                document.getElementById('c-month').value = c.month;
+                document.getElementById('c-class-select').value = c.class;
+                if(c.topics) c.topics.forEach(t => addRow(t));
+            } else {
+                document.getElementById('c-month').value = '';
+                addRow();
+            }
+        };
+
+        window.addRow = function(d = {name:'', s:'', a:'', status:'0%'}) {
+            const div = document.createElement('div');
+            div.className = "flex items-center space-x-4 border-b pb-4 t-row";
+            const val = parseInt(d.status);
+            const colorClass = val >= 90 ? "bg-green-100 text-green-700" : val >= 50 ? "bg-orange-100 text-orange-700" : "bg-red-50 text-red-600";
+            
+            div.innerHTML = `
+                <input placeholder="Topic Title" value="${d.name}" class="flex-grow font-semibold outline-none">
+                <input placeholder="Planned..." value="${d.s}" class="w-1/4 text-sm text-gray-600 outline-none border-b border-transparent focus:border-zinc-200 planned-input" oninput="updateRowSim(this)">
+                <input placeholder="Actual..." value="${d.a}" class="w-1/4 text-sm text-gray-600 outline-none border-b border-transparent focus:border-zinc-200 actual-input" oninput="updateRowSim(this)">
+                <div class="sim-display font-bold text-xs w-20 text-center py-1 rounded ${colorClass}">${d.status}</div>
+                <button onclick="this.parentElement.remove()" class="text-gray-300 hover:text-red-500 w-8"><i class="fas fa-times"></i></button>
+            `;
+            document.getElementById('topic-container').appendChild(div);
+        };
+
+        window.saveChart = async function() {
+            const cls = document.getElementById('c-class-select').value;
+            if(!cls) return alert("Select a class");
+            
+            const chartId = activeEditId || Date.now().toString();
+            const topics = Array.from(document.querySelectorAll('.t-row')).map(r => {
+                const p = r.querySelector('.planned-input').value;
+                const a = r.querySelector('.actual-input').value;
+                return {
+                    name: r.querySelector('input:nth-child(1)').value,
+                    s: p,
+                    a: a,
+                    status: calculateSimilarity(p, a)
+                };
+            });
+
+            await set(ref(db, `charts/${chartId}`), {
+                id: chartId,
+                month: document.getElementById('c-month').value || "Untitled",
+                class: cls,
+                owner: activeEditId ? charts.find(x => x.id == activeEditId).owner : session.u,
+                topics
+            });
+            window.goBack();
+        };
+
+        window.deleteCurrentChart = async function() {
+            if(confirm("Delete this chart?") && activeEditId) {
+                await remove(ref(db, `charts/${activeEditId}`));
+                window.goBack();
+            }
+        };
+
+        window.goBack = () => switchTab(session.r === 'ADMIN' ? 'global' : 'mine');
+    </script>
+</body>
+</html>
